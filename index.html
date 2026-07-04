@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>伊丹タワー・プロフェッショナルATC (RJOO) - Hybrid Edition</title>
+    <style>
+        /* 全体共通スタイル */
+        body { background-color: #020408; color: #39ff14; font-family: 'Courier New', Courier, monospace; padding: 5px; margin: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+        
+        /* 🏠 ホーム画面スタイル */
+        #home-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #0f172a; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 9999; text-align: center; padding: 20px; box-sizing: border-box;
+        }
+        .home-title { color: #58a6ff; font-size: 24px; font-weight: bold; margin-bottom: 5px; }
+        .home-subtitle { color: #abb2bf; font-size: 13px; margin-bottom: 30px; }
+        .mode-btn {
+            background-color: #1e293b; color: #cbd5e1; border: 2px solid #334155;
+            padding: 18px 30px; font-size: 16px; font-weight: bold; font-family: inherit;
+            margin: 10px; cursor: pointer; border-radius: 8px; width: 280px; transition: all 0.2s;
+        }
+        .mode-btn:hover { background-color: #1d4ed8; border-color: #38bdf8; color: white; }
+        
+        /* 🎮 ゲーム画面スタイル */
+        #game-screen { display: none; }
+        .container { max-width: 100%; margin: 0 auto; background-color: #0b1320; border: 2px solid #1e2d42; border-radius: 8px; padding: 10px; box-sizing: border-box; }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1e2d42; padding-bottom: 8px; color: #58a6ff; font-size: 13px; }
+        .airport-info { background-color: #0c1a30; padding: 8px; border-radius: 4px; font-size: 11px; margin-bottom: 10px; color: #abb2bf; border-left: 4px solid #a855f7; line-height: 1.4; }
+        
+        /* 🖥️ PC・大画面用デフォルト（横並び） */
+        .main-layout { display: grid; grid-template-columns: 1fr; gap: 10px; }
+        @media (min-width: 1200px) {
+            body.mode-pc .main-layout { grid-template-columns: 900px 1fr; }
+        }
+        
+        .map-panel { background-color: #02050a; border: 2px solid #1e2d42; border-radius: 4px; overflow: hidden; position: relative; width: 100%; }
+        #radar-canvas { display: block; background-color: #0f172a; max-width: 100%; height: auto; margin: 0 auto; }
+        
+        /* 📱 スマホモード専用CSS上書き */
+        body.mode-mobile .main-layout { grid-template-columns: 1fr !important; }
+        body.mode-mobile #radar-canvas { width: 100% !important; height: auto !important; }
+        body.mode-mobile .selector-btn { padding: 10px 12px; font-size: 13px; min-height: 42px; }
+        body.mode-mobile .scroll-group { grid-template-columns: repeat(4, 1fr); }
+        
+        .side-panel { display: flex; flex-direction: column; gap: 10px; }
+        .rwy-status-container { display: flex; gap: 10px; }
+        .rwy-status-card { flex: 1; padding: 10px; border-radius: 4px; font-size: 11px; font-weight: bold; text-align: center; border: 1px solid #1e2d42; }
+        .rwy-clear { background-color: #064e3b; color: #34d399; }
+        .rwy-busy { background-color: #7f1d1d; color: #f87171; animation: blink 1s infinite alternate; }
+        
+        .panel { background-color: #04080e; border: 1px solid #1e2d42; padding: 8px; border-radius: 4px; }
+        .panel-title { color: #58a6ff; font-weight: bold; font-size: 12px; margin-bottom: 6px; border-bottom: 1px solid #1e2d42; padding-bottom: 2px; }
+        
+        .table-wrapper { max-height: 140px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: collapse; font-size: 11px; color: #c9d1d9; }
+        th, td { padding: 6px 4px; text-align: left; border-bottom: 1px solid #161b22; }
+        th { color: #58a6ff; position: sticky; top: 0; background-color: #04080e; }
+        
+        .radio-box { height: 85px; overflow-y: auto; background-color: #010204; border: 1px solid #1e2d42; padding: 6px; font-size: 11px; line-height: 1.4; color: #39ff14; -webkit-overflow-scrolling: touch; }
+        
+        .builder-box { background-color: #0f172a; padding: 10px; border-radius: 4px; border: 1px solid #1e293b; box-sizing: border-box; }
+        .btn-group { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+        
+        .selector-btn { background-color: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 8px 12px; font-family: inherit; font-size: 12px; cursor: pointer; border-radius: 4px; min-height: 38px; box-sizing: border-box; }
+        .selector-btn:hover { background-color: #334155; border-color: #38bdf8; }
+        .selector-btn.active { background-color: #1d4ed8; color: white; border-color: #38bdf8; }
+        
+        .scroll-group { max-height: 130px; overflow-y: auto; border: 1px solid #1e293b; padding: 6px; background-color: #020406; border-radius: 4px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; -webkit-overflow-scrolling: touch; }
+        
+        .transmit-panel { background-color: #020617; border: 1px solid #38bdf8; padding: 10px; border-radius: 4px; display: flex; flex-direction: column; gap: 8px; margin-top: 5px; }
+        @media (min-width: 600px) { .transmit-panel { flex-direction: row; justify-content: space-between; align-items: center; } }
+        
+        .live-text { font-size: 11px; color: #38bdf8; font-weight: bold; word-break: break-all; }
+        .tx-btn { background-color: #15803d; color: white; border: none; padding: 12px 20px; font-family: inherit; font-size: 14px; font-weight: bold; cursor: pointer; border-radius: 4px; width: 100%; min-height: 44px; }
+        @media (min-width: 600px) { .tx-btn { width: auto; } }
+        .tx-btn:hover { background-color: #166534; }
+        
+        @keyframes blink { 0% { opacity: 0.6; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div id="home-screen">
+    <div class="home-title">ITAMI ATC TOWER CONTROLLER</div>
+    <div class="home-subtitle">伊丹航空管制シミュレーター (RJOO)</div>
+    <p style="color: #94a3b8; font-size: 12px; margin-bottom: 20px;">プレイするデバイスに合わせてモードを選択してください。</p>
+    <button class="mode-btn" onclick="startGame('pc')">🖥️ PC / タブレット モード</button>
+    <button class="mode-btn" onclick="startGame('mobile')">📱 スマートフォン モード</button>
+</div>
+
+<div id="game-screen">
+    <div class="container">
+        <div class="header">
+            <div><b id="display-mode-tag">OSAKA TWR</b></div>
+            <div>SCORE: <span id="score" style="color:yellow;">0</span> | TIME: <span id="clock" style="color:orange;">11:55</span></div>
+        </div>
+
+        <div class="airport-info">
+            🛬 定期アプローチ便＆折り返し灰色表示対応の統合版です。ゲートで折返し中の機体は自動的にグレーアウトされ操作対象外になります。
+        </div>
+
+        <div class="main-layout">
+            <div class="map-panel">
+                <canvas id="radar-canvas" width="900" height="820"></canvas>
+            </div>
+
+            <div class="side-panel">
+                <div class="rwy-status-container">
+                    <div id="rwy32l-card" class="rwy-status-card rwy-clear">RWY 32L: OPEN</div>
+                    <div id="rwy32r-card" class="rwy-status-card rwy-clear">RWY 32R: OPEN</div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-title">📡 LIVE FLIGHT STRIP (運航状況一覧)</div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>CALLSIGN</th>
+                                    <th>TYPE</th>
+                                    <th>SIZE</th>
+                                    <th>STATUS / 残り時間</th>
+                                    <th>GATE</th>
+                                </tr>
+                            </thead>
+                            <tbody id="radar-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-title">🎙️ COM CHANNEL LOG (交信ログ)</div>
+                    <div class="radio-box" id="radio-log"></div>
+                </div>
+
+                <div class="builder-box">
+                    <div style="font-size: 10px; color: #94a3b8; margin-bottom: 4px;">STEP 1: 対象航空機を選択 (AIRCRAFT)</div>
+                    <div class="btn-group" id="btn-group-aircraft"></div>
+
+                    <div style="font-size: 10px; color: #94a3b8; margin-bottom: 4px;">STEP 2: 管制コマンド (ATC COMMAND)</div>
+                    <div class="btn-group">
+                        <button class="selector-btn cmd-b" onclick="selectAction('HOLD OVER APPROACH', this)">【空】1. HOLD (上空待機)</button>
+                        <button class="selector-btn cmd-b" onclick="selectAction('CLEARED TO LAND', this)">【空】2. LAND (着陸許可)</button>
+                        <button class="selector-btn cmd-b" onclick="selectAction('DIVERT TO KIX', this)">【空】3. DIVERT (関空へ)</button>
+                        <button class="selector-btn cmd-b" onclick="selectAction('EXPEDITE VACATE VIA', this)">【陸】1. VACATE & GATE (誘導)</button>
+                        <button class="selector-btn cmd-b" onclick="selectAction('CLEARED PUSHBACK', this)">【発】1. PUSHBACK (PB指示)</button>
+                        <button class="selector-btn cmd-b" onclick="selectAction('TAXI TO RUNWAY', this)">【発】2. TAXI TO RWY (地上滑走)</button>
+                        <button class="selector-btn cmd-b" onclick="selectAction('LINE UP AND WAIT', this)">【発】3. LINE UP (進入待機)</button>
+                        <button class="selector-btn cmd-b" onclick="selectAction('CLEARED FOR TAKE-OFF', this)">【発】4. TAKE-OFF (離陸許可)</button>
+                    </div>
+
+                    <div style="font-size: 10px; color: #94a3b8; margin-bottom: 4px;">STEP 3: 滑走路の選択 (RUNWAY SELECT)</div>
+                    <div class="btn-group">
+                        <button class="selector-btn rwy-b" onclick="selectRwy('RWY 32L', this)">RWY 32L (B・短)</button>
+                        <button class="selector-btn rwy-b" onclick="selectRwy('RWY 32R', this)">RWY 32R (A・長)</button>
+                        <button class="selector-btn rwy-b" onclick="selectRwy('NONE', this)">NONE (地上のみ)</button>
+                    </div>
+
+                    <div style="font-size: 10px; color: #94a3b8; margin-bottom: 4px;">STEP 4: 誘導路を指定 (TAXILINE)</div>
+                    <div class="btn-group">
+                        <button class="selector-btn twy-b" onclick="selectTwy('W1', this)">W1</button>
+                        <button class="selector-btn twy-b" onclick="selectTwy('W2', this)">W2</button>
+                        <button class="selector-btn twy-b" onclick="selectTwy('W4', this)">W4</button>
+                        <button class="selector-btn twy-b" onclick="selectTwy('W6', this)">W6</button>
+                        <button class="selector-btn twy-b" onclick="selectTwy('W8', this)">W8</button>
+                        <button class="selector-btn twy-b" onclick="selectTwy('W9', this)">W9</button>
+                        <button class="selector-btn twy-b" onclick="selectTwy('C1', this)">C1</button>
+                        <button class="selector-btn twy-b" onclick="selectTwy('C3', this)">C3</button>
+                        <button class="selector-btn twy-b" onclick="selectTwy('C5', this)">C5</button>
+                    </div>
+
+                    <div style="font-size: 10px; color: #94a3b8; margin-bottom: 4px;">STEP 5: 指定ゲート (GATE)</div>
+                    <div class="scroll-group" id="btn-group-spot"></div>
+
+                    <div class="transmit-panel">
+                        <div>
+                            <div style="font-size:9px; color:#64748b;">RADIO TRANSMIT PREVIEW</div>
+                            <div class="live-text" id="preview-text">... Awaiting Control Selection ...</div>
+                        </div>
+                        <button class="tx-btn" onclick="transmitCommand()">🎙️ TRANSMIT COMMAND</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let score = 0;
+    let gameTime = 715; 
+    let aircrafts = [];
+    let selectedId = "", selectedAction = "", selectedRwy = "", selectedTwy = "", selectedSpot = "";
+    let amxSpawned = false;
+    let lastArrivalSpawnTime = 0;
+    
+    let rwy32lOccupied = false;
+    let rwy32rOccupied = false;
+    
+    const canvas = document.getElementById('radar-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const NODES = {
+        IKOMA: { x: 800, y: 750 },
+        RWY32L_LINE: { x: 626, y: 688 }, RWY32R_LINE: { x: 790, y: 680 },
+        RWY32L_THR: { x: 500, y: 550 }, RWY32L_MID: { x: 395, y: 435 }, RWY32L_END: { x: 290, y: 320 },
+        RWY32R_THR: { x: 580, y: 470 }, RWY32R_MID: { x: 405, y: 280 }, RWY32R_END: { x: 230, y: 90 },
+        W1: { x: 250, y: 130 }, W2: { x: 300, y: 185 }, W4: { x: 350, y: 250 },
+        W6: { x: 420, y: 330 }, W8: { x: 490, y: 420 }, W9: { x: 560, y: 500 },
+        C1: { x: 200, y: 240 }, C3: { x: 320, y: 340 }, C5: { x: 240, y: 440 }
+    };
+
+    const SPOTS = {};
+    for(let i=1; i<=7; i++)  { SPOTS[`SPOT_${i}`] = { x: 60 + (i*14), y: 210, zone: 'NORTH_ANA', exitNode: 'C1' }; }
+    for(let i=8; i<=13; i++) { SPOTS[`SPOT_${i}`] = { x: 180 + ((i-7)*18), y: 310, zone: 'CENTER_BRG', exitNode: 'C3' }; }
+    for(let i=14; i<=25; i++) { SPOTS[`SPOT_${i}`] = { x: 100 + ((i-13)*15), y: 460, zone: 'SOUTH_JAL', exitNode: 'C5' }; }
+
+    const fleetConfig = {
+        'JAL': { fleet: ['A350', 'B787'], size: 'HEAVY', zone: 'SOUTH_JAL' },
+        'ANA': { fleet: ['B777', 'A321'], size: 'HEAVY', zone: 'NORTH_ANA' },
+        'IBX': { fleet: ['CRJ7'], size: 'SMALL', zone: 'NORTH_ANA' },
+        'AMX': { fleet: ['ATR42'], size: 'SMALL', zone: 'SOUTH_JAL' }
+    };
+
+    // ホーム画面で選択された時の処理
+    function startGame(mode) {
+        document.getElementById('home-screen').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'block';
+        
+        if(mode === 'mobile') {
+            document.body.classList.add('mode-mobile');
+            document.getElementById('display-mode-tag').innerText = "OSAKA TWR [MOBILE]";
+        } else {
+            document.body.classList.add('mode-pc');
+            document.getElementById('display-mode-tag').innerText = "OSAKA TWR [PC/TABLET]";
+        }
+        
+        buildGateUI();
+        logRadio("SYSTEM", `🕹️ 管制システム始動 (${mode.toUpperCase()}モード)`, "#a855f7");
+        spawnAircraft(true);
+    }
+
+    function logRadio(sender, text, color = "#39ff14") {
+        const box = document.getElementById('radio-log');
+        box.innerHTML += `<span style="color:${color};"><b>[${sender}]</b> ${text}</span><br>`;
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function buildGateUI() {
+        const spotGroup = document.getElementById('btn-group-spot');
+        spotGroup.innerHTML = "";
+        Object.keys(SPOTS).forEach(s => {
+            const num = s.split('_')[1];
+            let occupant = aircrafts.find(ac => ac.assignedSpot === num);
+            let colorStr = num <= 7 ? "#42a5f5" : (num <= 13 ? "#ffca28" : "#ef5350");
+            
+            let disabledAttr = occupant ? "disabled style='background-color:#1e2530; color:#4b5563; border-color:#111827; cursor:not-allowed;'" : `style='border-bottom: 2px solid ${colorStr};'`;
+            let label = occupant ? `G${num}(${occupant.id})` : `G ${num}`;
+            
+            spotGroup.innerHTML += `<button class="selector-btn spot-b" ${disabledAttr} onclick="selectSpot('${num}', this)">${label}</button>`;
+        });
+    }
+
+    function spawnAircraft(forceArrival = false) {
+        let mustBeArrival = forceArrival;
+        if (!mustBeArrival && (gameTime - lastArrivalSpawnTime >= 4.0)) {
+            mustBeArrival = true;
+        }
+
+        const corps = ['JAL', 'ANA', 'IBX'];
+        let corp = corps[Math.floor(Math.random() * corps.length)];
+
+        const flightNum = Math.floor(10 + Math.random() * 89) * 2;
+        let id = corp + flightNum;
+        if (aircrafts.some(a => a.id === id || a.id === corp + (flightNum+1))) return;
+
+        const config = fleetConfig[corp];
+        const type = config.fleet[Math.floor(Math.random() * config.fleet.length)];
+
+        let a = {
+            id: id, type: type, size: config.size, isArr: mustBeArrival, corp: corp,
+            x: 0, y: 0, heading: 0, status: "", assignedRwy: "", assignedTwy: "", assignedSpot: "",
+            holdAngle: Math.random() * 360, path: [], currentPathIndex: 0, turnaroundTime: 0
+        };
+
+        if (mustBeArrival) {
+            a.x = 720; a.y = 560; a.status = "上空待機中 (HOLD)";
+            lastArrivalSpawnTime = gameTime;
+            logRadio(id, `Entering holding pattern. Ready for command.`, "#10b981");
+        } else {
+            let validGates = Object.keys(SPOTS).filter(k => SPOTS[k].zone === config.zone).map(k => k.split('_')[1]);
+            let freeGate = validGates.find(g => !aircrafts.some(ac => ac.assignedSpot === g));
+            if (!freeGate) return;
+            a.assignedSpot = freeGate;
+            a.x = SPOTS[`SPOT_${a.assignedSpot}`].x; a.y = SPOTS[`SPOT_${a.assignedSpot}`].y;
+            a.status = `GATE ${a.assignedSpot} (出発準備完了)`;
+            a.id = corp + (flightNum + 1);
+            logRadio(a.id, `Pre-flight checks complete at GATE ${a.assignedSpot}.`);
+        }
+
+        aircrafts.push(a);
+        renderAircraftButtons();
+        buildGateUI();
+    }
+
+    function spawnAMX() {
+        let a = {
+            id: "AMX121", type: "ATR42", size: "SMALL", isArr: true, corp: "AMX",
+            x: 720, y: 560, heading: 0, status: "上空待機中 (HOLD)", assignedRwy: "", assignedTwy: "", assignedSpot: "",
+            holdAngle: Math.random() * 360, path: [], currentPathIndex: 0, turnaroundTime: 0
+        };
+        lastArrivalSpawnTime = gameTime;
+        aircrafts.push(a);
+        logRadio("AMX121", "🩵 天草121, Entering holding pattern. Request entry RWY32L.", "#06b6d4");
+        renderAircraftButtons();
+        buildGateUI();
+    }
+
+    // 地上・空中移動の演算 (100ms周期)
+    setInterval(() => {
+        let lOccupied = false; let rOccupied = false;
+        aircrafts.forEach(ac => {
+            if (ac.assignedRwy === "RWY 32L" && (ac.status.includes("アプローチ") || ac.status.includes("滑走路上"))) lOccupied = true;
+            if (ac.assignedRwy === "RWY 32R" && (ac.status.includes("アプローチ") || ac.status.includes("滑走路上"))) rOccupied = true;
+        });
+        rwy32lOccupied = lOccupied; rwy32rOccupied = rOccupied;
+
+        for (let i = aircrafts.length - 1; i >= 0; i--) {
+            let a = aircrafts[i];
+
+            if (a.isArr) {
+                if (a.status.includes("HOLD")) {
+                    a.holdAngle += 0.04; a.x = 720 + Math.cos(a.holdAngle) * 45; a.y = 560 + Math.sin(a.holdAngle) * 30; a.heading = a.holdAngle + Math.PI/2;
+                }
+                else if (a.status === "生駒(IKOMA)へ進行中") {
+                    moveTowards(a, NODES.IKOMA, 3.5);
+                    if (getDist(a, NODES.IKOMA) < 5) {
+                        a.status = "直線ローカライザー進入中";
+                        let lineNode = a.assignedRwy === "RWY 32L" ? NODES.RWY32L_LINE : NODES.RWY32R_LINE;
+                        let thrNode = a.assignedRwy === "RWY 32L" ? NODES.RWY32L_THR : NODES.RWY32R_THR;
+                        a.path = [lineNode, thrNode]; a.currentPathIndex = 0;
+                    }
+                }
+                else if (a.status === "直線ローカライザー進入中") {
+                    if (a.path && a.path.length > a.currentPathIndex) {
+                        moveTowards(a, a.path[a.currentPathIndex], 3.8);
+                        if (getDist(a, a.path[a.currentPathIndex]) < 5) a.currentPathIndex++;
+                    } else { a.status = "滑走路上・減速ブレーキ中"; }
+                }
+                else if (a.status === "滑走路上・減速ブレーキ中") {
+                    let midNode = a.assignedRwy === "RWY 32L" ? NODES.RWY32L_MID : NODES.RWY32R_MID;
+                    moveTowards(a, midNode, 2.2);
+                    if (getDist(a, midNode) < 15) { 
+                        a.status = "🛑滑走路上・完全停止"; 
+                        logRadio(a.id, "Landing roll complete. Holding on runway.", "#f43f5e");
+                    }
+                }
+                else if (a.status === "指定スポットへ地上移動中") {
+                    if (a.path && a.path.length > a.currentPathIndex) {
+                        moveTowards(a, a.path[a.currentPathIndex], 1.2);
+                        if (getDist(a, a.path[a.currentPathIndex]) < 4) a.currentPathIndex++;
+                    } else {
+                        a.isArr = false; 
+                        a.turnaroundTime = 30; 
+                        
+                        let oldId = a.id;
+                        if(a.corp === 'AMX') {
+                            a.id = "AMX122";
+                        } else {
+                            let currentNum = parseInt(oldId.replace(/[^0-9]/g, ''));
+                            a.id = a.corp + (currentNum + 1);
+                        }
+
+                        a.status = `GATE ${a.assignedSpot} (折返し準備中)`;
+                        logRadio(oldId, `Block-in at GATE ${a.assignedSpot}. Changed to [${a.id}]. Turnaround started.`, "#6b7280");
+                        score += 150; 
+                        if(selectedId === oldId) resetBuilder();
+                        buildGateUI();
+                    }
+                }
+            } else {
+                if (a.status.includes("地上移動中") || a.status === "プッシュバック中") {
+                    if (a.path && a.path.length > a.currentPathIndex) {
+                        moveTowards(a, a.path[a.currentPathIndex], 1.0);
+                        if (getDist(a, a.path[a.currentPathIndex]) < 4) a.currentPathIndex++;
+                    } else {
+                        if (a.status === "プッシュバック中") { a.status = "タクシー指示待ち"; }
+                        else if (a.status === "指定滑走路待機線へ地上移動中") { a.status = `${a.assignedRwy} 手前ライン待機中`; }
+                    }
+                }
+                else if (a.status === "滑走路上に進入・待機中") {
+                    let target = a.assignedRwy === "RWY 32L" ? NODES.RWY32L_THR : NODES.RWY32R_THR;
+                    moveTowards(a, target, 1.0);
+                    if (getDist(a, target) < 4) { a.status = "滑走路上待機中 (TAKE-OFF許可待ち)"; }
+                }
+                else if (a.status === "離陸滑走中") {
+                    let endNode = a.assignedRwy === "RWY 32L" ? NODES.RWY32L_END : NODES.RWY32R_END;
+                    moveTowards(a, endNode, 6.0);
+                    if (getDist(a, endNode) < 15) {
+                        logRadio(a.id, "Airborne. Departure complete.", "#34d399");
+                        score += 200; aircrafts.splice(i, 1); if(selectedId === a.id) resetBuilder();
+                        buildGateUI();
+                    }
+                }
+            }
+        }
+    }, 100);
+
+    // 時間管理 & 定期便補給 (2秒周期)
+    setInterval(() => {
+        if (document.getElementById('game-screen').style.display === 'none') return; // 未開始ならスキップ
+        
+        gameTime += 0.5;
+        let hour = Math.floor(gameTime / 60); let min = Math.floor(gameTime % 60);
+        document.getElementById('clock').innerText = `${hour.toString().padStart(2,'0')}:${min.toString().padStart(2,'0')}`;
+        
+        aircrafts.forEach(a => {
+            if (!a.isArr && a.turnaroundTime > 0) {
+                a.turnaroundTime -= 0.5;
+                a.status = `GATE ${a.assignedSpot} (折返し準備中 残:${a.turnaroundTime}分)`;
+                if (a.turnaroundTime <= 0) {
+                    a.status = `GATE ${a.assignedSpot} (出発準備完了)`;
+                    logRadio(a.id, `Ready for departure at GATE ${a.assignedSpot}.`, "#38bdf8");
+                }
+            }
+        });
+
+        if (hour === 12 && min === 10 && !amxSpawned) {
+            amxSpawned = true; spawnAMX();
+        }
+
+        let holdCount = aircrafts.filter(ac => ac.isArr && ac.status.includes("HOLD")).length;
+        if (holdCount < 2 && aircrafts.length < 6) {
+            spawnAircraft(true);
+        }
+        
+        updateRunwayUI(); renderRadarTable(); drawMap();
+    }, 2000);
+
+    function getDist(p1, p2) { return Math.hypot(p1.x - p2.x, p1.y - p2.y); }
+    function moveTowards(obj, target, speed) {
+        let dx = target.x - obj.x, dy = target.y - obj.y; let dist = Math.hypot(dx, dy);
+        if (dist > speed) {
+            obj.x += (dx / dist) * speed; obj.y += (dy / dist) * speed;
+            obj.heading = Math.atan2(dy, dx);
+        } else { obj.x = target.x; obj.y = target.y; }
+    }
+
+    function transmitCommand() {
+        if (!selectedId || !selectedAction) { alert("航空機とコマンドを選択してください。"); return; }
+        let a = aircrafts.find(ac => ac.id === selectedId);
+        if (a.turnaroundTime > 0) { alert("❌ 折返し準備中のグレーの機体は選択できません。"); return; }
+        
+        let preview = document.getElementById('preview-text').innerText;
+
+        if (selectedAction === "EXPEDITE VACATE VIA") {
+            if (!selectedTwy || !selectedSpot) { alert("誘導路と目標ゲートの両方を選択してください。"); return; }
+            let isGateBusy = aircrafts.some(ac => ac.id !== a.id && ac.assignedSpot === selectedSpot);
+            if (isGateBusy) { alert(`❌ GATE ${selectedSpot} は現在満車です。`); return; }
+            
+            a.assignedTwy = selectedTwy; a.assignedSpot = selectedSpot;
+            let midApron = SPOTS[`SPOT_${selectedSpot}`].exitNode; 
+            a.path = [NODES[selectedTwy], NODES[midApron], SPOTS[`SPOT_${selectedSpot}`]];
+            a.currentPathIndex = 0; a.status = "指定スポットへ地上移動中";
+            buildGateUI();
+        }
+        else if (selectedAction === "CLEARED TO LAND") { 
+            if (!selectedRwy || selectedRwy === "NONE") { alert("滑走路を選択してください。"); return; }
+            a.assignedRwy = selectedRwy; a.status = "生駒(IKOMA)へ進行中"; 
+        }
+        else if (selectedAction === "CLEARED PUSHBACK") {
+            if (!selectedTwy) { alert("誘導路を指定してください。"); return; }
+            let gateNode = SPOTS[`SPOT_${a.assignedSpot}`].exitNode;
+            a.assignedTwy = selectedTwy; a.path = [NODES[gateNode], NODES[selectedTwy]]; a.currentPathIndex = 0; a.status = "プッシュバック中";
+        }
+        else if (selectedAction === "TAXI TO RUNWAY") {
+            a.assignedRwy = selectedRwy; let targetThr = selectedRwy === "RWY 32L" ? "W9" : "W8";
+            a.path = [NODES[a.assignedTwy], NODES[targetThr]]; a.currentPathIndex = 0; a.status = "指定滑走路待機線へ地上移動中";
+            setTimeout(() => { buildGateUI(); }, 1000);
+        }
+        else if (selectedAction === "LINE UP AND WAIT") { a.status = "滑走路上に進入・待機中"; a.assignedSpot = ""; buildGateUI(); }
+        else if (selectedAction === "CLEARED FOR TAKE-OFF") { a.status = "離陸滑走中"; }
+        else if (selectedAction === "HOLD OVER APPROACH") { a.status = "上空待機中 (HOLD)"; a.assignedRwy = ""; }
+        else if (selectedAction === "DIVERT TO KIX") { aircrafts = aircrafts.filter(ac => ac.id !== a.id); score -= 50; resetBuilder(); buildGateUI(); return; }
+
+        logRadio("ITAMI_TWR", preview, "#38bdf8");
+        resetBuilder();
+    }
+
+    function drawAircraftIcon(ctx, color, size) {
+        let s = size === "HEAVY" ? 1.4 : 0.9;
+        ctx.fillStyle = color; ctx.beginPath();
+        ctx.moveTo(0 * s, -14 * s); ctx.lineTo(2 * s, -10 * s); ctx.lineTo(2 * s, -3 * s); ctx.lineTo(15 * s, 2 * s); ctx.lineTo(14 * s, 5 * s); ctx.lineTo(2 * s, 2 * s); ctx.lineTo(2 * s, 9 * s); ctx.lineTo(6 * s, 12 * s); ctx.lineTo(5 * s, 14 * s); ctx.lineTo(0 * s, 12 * s);
+        ctx.lineTo(-5 * s, 14 * s); ctx.lineTo(-6 * s, 12 * s); ctx.lineTo(-2 * s, 9 * s); ctx.lineTo(-2 * s, 2 * s); ctx.lineTo(-14 * s, 5 * s); ctx.lineTo(-15 * s, 2 * s); ctx.lineTo(-2 * s, -3 * s); ctx.lineTo(-2 * s, -10 * s);
+        ctx.closePath(); ctx.fill();
+    }
+
+    function drawRunwayMarkings(ctx, x1, y1, x2, y2, width) {
+        let dx = x2 - x1, dy = y2 - y1; let len = Math.hypot(dx, dy); let angle = Math.atan2(dy, dx);
+        ctx.save(); ctx.translate(x1, y1); ctx.rotate(angle);
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.2; ctx.setLineDash([8, 10]);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, 0); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = "#ffffff";
+        for(let i = -width/2 + 2; i <= width/2 - 2; i += 3) { ctx.fillRect(4, i, 18, 1.0); }
+        ctx.restore();
+    }
+
+    function drawMap() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.fillStyle = "#1e3a1e"; 
+        ctx.beginPath(); ctx.moveTo(150, 50); ctx.lineTo(650, 420); ctx.lineTo(450, 650); ctx.lineTo(50, 300); ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = "#334155"; 
+        ctx.beginPath();
+        ctx.moveTo(40, 200); ctx.lineTo(160, 200); ctx.lineTo(180, 300); ctx.lineTo(340, 300);
+        ctx.lineTo(300, 420); ctx.lineTo(100, 420); ctx.lineTo(80, 500); ctx.lineTo(20, 350);
+        ctx.closePath(); ctx.fill();
+
+        ctx.strokeStyle = "#eab308"; ctx.lineWidth = 2.5;
+        const links = [
+            ['W1','W2'],['W2','W4'],['W4','W6'],['W6','W8'],['W8','W9'],
+            ['C1','C3'],['C3','C5'],['W2','C1'],['W4','C3'],['W6','C5'],
+            ['W2','RWY32L_END'], ['W4','RWY32L_MID'], ['W9','RWY32L_THR'],
+            ['W1','RWY32R_END'], ['W6','RWY32R_MID'], ['W8','RWY32R_THR']
+        ];
+        links.forEach(l => { ctx.beginPath(); ctx.moveTo(NODES[l[0]].x, NODES[l[0]].y); ctx.lineTo(NODES[l[1]].x, NODES[l[1]].y); ctx.stroke(); });
+
+        ctx.strokeStyle = rwy32lOccupied ? "#ef4444" : "#1e293b"; ctx.lineWidth = 16;
+        ctx.beginPath(); ctx.moveTo(NODES.RWY32L_THR.x, NODES.RWY32L_THR.y); ctx.lineTo(NODES.RWY32L_END.x, NODES.RWY32L_END.y); ctx.stroke();
+        drawRunwayMarkings(ctx, NODES.RWY32L_THR.x, NODES.RWY32L_THR.y, NODES.RWY32L_END.x, NODES.RWY32L_END.y, 16);
+
+        ctx.strokeStyle = rwy32rOccupied ? "#ef4444" : "#1e293b"; ctx.lineWidth = 11;
+        ctx.beginPath(); ctx.moveTo(NODES.RWY32R_THR.x, NODES.RWY32R_THR.y); ctx.lineTo(NODES.RWY32R_END.x, NODES.RWY32R_END.y); ctx.stroke();
+        drawRunwayMarkings(ctx, NODES.RWY32R_THR.x, NODES.RWY32R_THR.y, NODES.RWY32R_END.x, NODES.RWY32R_END.y, 11);
+
+        ctx.fillStyle = "#f43f5e"; ctx.beginPath(); ctx.arc(NODES.IKOMA.x, NODES.IKOMA.y, 5, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#ffffff"; font("bold 10px Monaco"); ctx.fillText("▲ IKOMA (生駒)", NODES.IKOMA.x - 30, NODES.IKOMA.y + 16);
+
+        Object.keys(NODES).forEach(k => {
+            if(!k.includes("RWY") && !k.includes("MID") && k !== "IKOMA" && !k.includes("LINE")) {
+                ctx.fillStyle = "#000000"; ctx.fillRect(NODES[k].x - 12, NODES[k].y - 14, 22, 11);
+                ctx.strokeStyle = "#eab308"; ctx.lineWidth = 1; ctx.strokeRect(NODES[k].x - 12, NODES[k].y - 14, 22, 11);
+                ctx.fillStyle = "#eab308"; font("bold 9px Monaco"); ctx.fillText(k, NODES[k].x - 9, NODES[k].y - 5);
+            }
+        });
+
+        Object.keys(SPOTS).forEach(k => {
+            let num = k.split('_')[1];
+            let isBusy = aircrafts.some(ac => ac.assignedSpot === num);
+            ctx.fillStyle = isBusy ? "#475569" : (parseInt(num) <= 7 ? "#3b82f6" : (parseInt(num) <= 13 ? "#eab308" : "#ef4444"));
+            ctx.beginPath(); ctx.arc(SPOTS[k].x, SPOTS[k].y, isBusy ? 4.5 : 3, 0, Math.PI*2); ctx.fill();
+        });
+
+        aircrafts.forEach(a => {
+            ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.heading + Math.PI/2);
+            if(a.status.includes("🛑")) {
+                ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI*2); ctx.stroke();
+            }
+            
+            let pColor = "#4b5563"; 
+            if (a.turnaroundTime <= 0) {
+                pColor = a.corp === 'JAL' ? "#ef4444" : (a.corp === 'ANA' ? "#3b82f6" : (a.corp === 'IBX' ? "#a855f7" : "#06b6d4"));
+            }
+            
+            drawAircraftIcon(ctx, pColor, a.size); ctx.restore();
+
+            ctx.fillStyle = a.turnaroundTime > 0 ? "#6b7280" : (a.corp === 'AMX' ? "#06b6d4" : "#ffffff"); 
+            font("bold 10px Monaco"); 
+            ctx.fillText(a.corp === 'AMX' ? "🐬 " + a.id : a.id, a.x + 14, a.y - 4);
+            
+            ctx.fillStyle = a.turnaroundTime > 0 ? "#4b5563" : (a.status.includes("🛑") ? "#ef4444" : "#94a3b8"); 
+            font("8px sans-serif"); ctx.fillText(`${a.type} [${a.status.split('(')[0]}]`, a.x + 14, a.y + 6);
+        });
+    }
+
+    function font(f) { ctx.font = f; }
+    function selectAction(act, el) { resetClass('.cmd-b'); el.classList.add('active'); selectedAction = act; updatePreview(); }
+    function selectRwy(rwy, el) { resetClass('.rwy-b'); el.classList.add('active'); selectedRwy = rwy; updatePreview(); }
+    function selectTwy(twy, el) { resetClass('.twy-b'); el.classList.add('active'); selectedTwy = twy; updatePreview(); }
+    function selectSpot(s, el) { resetClass('.spot-b'); el.classList.add('active'); selectedSpot = s; updatePreview(); }
+    function resetClass(cls) { document.querySelectorAll(cls).forEach(b => b.classList.remove('active')); }
+
+    function updatePreview() {
+        if(!selectedId) { document.getElementById('preview-text').innerText = "... Select Aircraft First ..."; return; }
+        document.getElementById('preview-text').innerText = `${selectedId}: ${selectedAction} [${selectedRwy||'-'}] [TWY:${selectedTwy||'-'}] [GATE:${selectedSpot||'-'}]`;
+    }
+
+    function updateRunwayUI() {
+        document.getElementById('rwy32l-card').className = rwy32lOccupied ? "rwy-status-card rwy-busy" : "rwy-status-card rwy-clear";
+        document.getElementById('rwy32l-card').innerText = rwy32lOccupied ? "RWY 32L: 🔴BUSY" : "RWY 32L: 🟢OPEN";
+        document.getElementById('rwy32r-card').className = rwy32rOccupied ? "rwy-status-card rwy-busy" : "rwy-status-card rwy-clear";
+        document.getElementById('rwy32r-card').innerText = rwy32rOccupied ? "RWY 32R: 🔴BUSY" : "RWY 32R: 🟢OPEN";
+    }
+
+    function renderRadarTable() {
+        const body = document.getElementById('radar-body'); body.innerHTML = "";
+        aircrafts.forEach(a => {
+            let rowColor = a.turnaroundTime > 0 ? "color:#4b5563;" : "";
+            let statusColor = a.turnaroundTime > 0 ? "#4b5563" : "#f43f5e";
+            
+            body.innerHTML += `<tr style="${rowColor}">
+                <td><b>${a.id}</b></td>
+                <td><small>${a.type}</small></td>
+                <td><small>${a.size}</small></td>
+                <td><span style="color:${statusColor}">${a.status}</span></td>
+                <td><small>${a.assignedSpot||'-'}</small></td>
+            </tr>`;
+        });
+        document.getElementById('score').innerText = score;
+    }
+
+    function renderAircraftButtons() {
+        const container = document.getElementById('btn-group-aircraft'); container.innerHTML = "";
+        aircrafts.forEach(a => {
+            const btn = document.createElement('button'); btn.className = "selector-btn aircraft-b";
+            if(a.id === selectedId) btn.classList.add('active');
+            btn.innerText = a.id;
+            if (a.turnaroundTime > 0) {
+                btn.style.backgroundColor = "#111827"; btn.style.color = "#4b5563"; btn.style.borderColor = "#1f2937";
+            }
+            btn.onclick = () => { 
+                if(a.turnaroundTime > 0) { alert("❌ この機体は折返し整備中のため選択できません。"); return; }
+                resetClass('.aircraft-b'); btn.classList.add('active'); selectedId = a.id; updatePreview(); 
+            };
+            container.appendChild(btn);
+        });
+    }
+
+    function resetBuilder() {
+        selectedId = ""; selectedAction = ""; selectedRwy = ""; selectedTwy = ""; selectedSpot = "";
+        document.querySelectorAll('.selector-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('preview-text').innerText = "... Awaiting Control Selection ...";
+        renderAircraftButtons();
+    }
+</script>
+</body>
+</html>
